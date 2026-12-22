@@ -1,9 +1,9 @@
-# CTSNet: scale-dependent texture order for contactless palmprint recognition
+# CTSNet: A Complementary Texture-Scale Network for Robust Contactless Palmprint Recognition
 
 Reference implementation, evaluation and table-generation code for
 
-> **CTSNet: allocating Gabor texture order to scale for cross-dataset contactless palmprint recognition**
-> Jigang Zheng et al., *The Visual Computer* (major revision under review).
+> **CTSNet: A Complementary Texture-Scale Network for Robust Contactless Palmprint Recognition**
+> Jigang Zheng, *The Visual Computer* (major revision under review).
 
 The model couples three branches: a large-scale branch that applies a first-order competitive
 Gabor response and feeds it to a lightweight Transformer encoder, two local branches that apply a
