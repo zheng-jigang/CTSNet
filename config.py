@@ -38,36 +38,29 @@ PYTHON_CANDIDATES = [PYTHON]
 # ``export CTSNET_DATA_ROOT=~/datasets`` on Linux.
 DATA_ROOT = Path(os.environ.get("CTSNET_DATA_ROOT", BASE_DIR / "datasets"))
 
-# ---------------------------------------------------------------- 方案名
-MAIN_MODEL = "ctsnet_orig"
-ORDER_MODELS = [
-    "ctsnet_orig",     # L1 M2 S2 + ViT，46.50M（已有权重，参数量基准）
-    "ctsnet_l1m1s1",   # 全一阶
-    "ctsnet_l1m1s2",   # 仅小核二阶
-    "ctsnet_l1m2s1",   # 仅中核二阶
-    "ctsnet_l2m1s1",   # 仅大核二阶
-    "ctsnet_l2m1s2",   # 大核 + 小核二阶
-    "ctsnet_l2m2s1",   # 大核 + 中核二阶
-    "ctsnet_l2m2s2",   # 全二阶
-    "ctsnet_novit",    # L1 M2 S2 去掉 Transformer
+# ---------------------------------------------------------------- schemes
+# Submitted model and the two ablations it is compared with in the paper.
+MAIN_MODEL = "ctsnet_vit128_w2048_taub3"
+
+# Scale-order grid (Table 5). The `_tb` flavour uses the final aggregation
+# (learned temperature + learned offsets); the plain flavour uses ACA only.
+SCALE_ORDER = [
+    "ctsnet_so_l1m1s1", "ctsnet_so_l1m1s2", "ctsnet_so_l1m2s1",
+    "ctsnet_so_l2m1s1", "ctsnet_so_l2m1s2", "ctsnet_so_l2m2s1",
+    "ctsnet_so_l2m2s2", "ctsnet_so_novit",
 ]
-# 融合机制对照：ctsnet_orig 本身就是 ACA，故不在列表里重复列 fusion_aca
-# （旧 fusion_aca 已归档到 model/ablation/_archive/fusion_aca，仅作实现等价性自检）
-FUSION_MODELS = [
-    "fusion_equal", "fusion_fixed", "fusion_chanattn",
-    "fusion_mlp", "fusion_normmag",
-    "ctsnet_temper",   # ACA + 可学习温度 τ（本文主模型带温度版）
-    "ctsnet_innorm",   # 分支独立 L2 归一打分
-    "ctsnet_grpnorm",  # 分组归一（L 单独，M/S 共享尺度）
-    "ctsnet_scoz",     # 只对打分做 z-score
-    "ctsnet_l2",       # 打分=L2 范数（能量型）
-    "ctsnet_std",      # 打分=标准差（离散度型）
-    "ctsnet_lin",      # 可学习线性打分
-    "ctsnet_pcos",     # 原型余弦相似度打分（置信型）
+SCALE_ORDER_TB = [f"{s}_tb" for s in SCALE_ORDER]
+
+# Aggregation rules (Table 6): equal, fixed weights, channel attention, MLP,
+# L2 normalisation, learned temperature, main-branch z-score, concatenation.
+AGGREGATION = [
+    "fusion_equal_v128", "fusion_fixed_v128", "fusion_chanattn_v128",
+    "fusion_mlp_v128", "ctsnet_vit128_w2048_l2", "ctsnet_vit128_w2048_tau",
+    "ctsnet_vit128_w2048_znl", "ctsnet_vit128_w2048_catlin",
 ]
+
+# Compared baselines: implemented in model/*.py, not through registry.json.
 BASELINES = ["co3net", "compnet", "ccnet", "sf2net", "resnet18"]
-BASELINE_TRAIN = ["co3net"]        # --stage baseline 默认真训的基线（可命令行覆盖）
-# 汇总表格里显示用的简称（这些基线是 .py 模型，不在 registry.json 里）
 BASELINE_DESC = {
     "co3net":   "CO3Net (CompNet, T-IFS'21)",
     "compnet":  "CompNet (T-IFS'21)",
@@ -130,15 +123,11 @@ PERTURBATIONS = {
     "down":   [0.50, 0.35, 0.25],
 }
 
-# ---------------------------------------------------------------- 各阶段跑哪些
+# ---------------------------------------------------------------- evaluation grid
 MAIN_DATASETS = ["Tongji", "IITD", "CASIA", "COEP", "PolyU"]
-ORDER_DATASETS = ["Tongji", "PolyU"]      # 阶数消融
-FUSION_DATASETS = ["Tongji", "PolyU"]     # 融合消融
-ROBUST_DATASETS = ["Tongji", "PolyU"]     # 鲁棒性（复用主模型权重）
-REPEAT_DATASETS = ["COEP", "CASIA", "IITD"]   # 多源多重复
 EFFICIENCY_DATASETS = ["Tongji"]
 
-# ---------------------------------------------------------------- 训练超参
+# ---------------------------------------------------------------- training defaults
 TRAIN_ARGS = {
     "epochs": 80,
     "batch_size": 32,
@@ -147,8 +136,6 @@ TRAIN_ARGS = {
     "img_size": (128, 128),
     "seeds": [0],
 }
-QUICK_ARGS = {"epochs": 2, "seeds": [0]}
-REPEAT_SEEDS = [0, 1, 2]
 
 
 # ---------------------------------------------------------------- 权重路径
@@ -189,7 +176,7 @@ def split_dir(dataset: str) -> Path:
 def level_tag(level) -> str:
     """扰动强度写进文件名时的规范形式：5.0 → 5，1.6 → 1.6，0.25 → 0.25
 
-    evaluate.py 存文件、run_all.py 判断是否已跑过，两处必须用同一套写法，
+    evaluate.py writes the file name and the robustness table reads it back, so both
     否则 eval_test_blur_5.json 与 eval_test_blur_5.0.json 对不上，鲁棒性会重复跑。
     """
     if level is None:

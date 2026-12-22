@@ -12,7 +12,7 @@
    （s=30, m=0.5, easy_margin=False），embedding 维度 2048 保持官方结构不变。
    除这一处替换外，backbone 结构、宽度、激活、dropout 均与官方一致。
 2. **接口统一**：forward(x, y) -> (logits, feat)、get_embedding(x) -> 归一化特征，
-   与 CTSVariant 一致，train.py / test/evaluate.py 不用分支处理。
+   与 CTSVariant 一致，train.py / eval/evaluate.py 不用分支处理。
    官方只有 getFeatureCode(x)，这里补了 get_embedding 供 Rank-1 / EER 使用。
 
 加载方式：官方实现放在同目录 compnet_official.py，按文件路径加载成独立模块，
@@ -62,7 +62,7 @@ class CO3Net(nn.Module):
         return self.net.getFeatureCode(x)
 
     # 故意不实现 branch_weights：三支 concat 进 FC，没有可解释的融合权重，
-    # test/evaluate.py 用 hasattr 探测，没有就不会导出 branch_weights_*.csv。
+    # eval/evaluate.py 用 hasattr 探测，没有就不会导出 branch_weights_*.csv。
 
 
 def build(num_classes=100, **_):

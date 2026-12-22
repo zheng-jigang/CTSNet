@@ -376,7 +376,7 @@ class AnchConsFusion(BaseFusion):
 
 class ACATempFusion(BaseFusion):
     """
-    ACA + 可学习温度 τ（ctsnet_temper 用）。
+    ACA + learnable temperature (used by the temperature-only variant)。
 
         w = softmax( mean_d(x_k) / τ ),  τ = exp(log_tau)
 

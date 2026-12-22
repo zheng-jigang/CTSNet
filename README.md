@@ -17,40 +17,44 @@ model/ablation/ctsnet_vit128_w2048_taub3/model.py     # 45.57M parameters, D = 2
 ## Repository layout
 
 ```
-config.py                     paths, dataset registry, run bookkeeping
+config.py                     paths, dataset registry, scheme lists, training defaults
 train.py                      training loop for every model (optimiser, schedule, checkpoints)
 train_reuse.py                scheme-aware wrapper around train.py (resolves where weights go)
 train_ft.py                   optional second-stage fine-tuning
-run_all.py, run.py            batch drivers for the full experiment grid
 augment.py                    the single input pipeline shared by all models
 PalmprintDataset.py           dataset reader (one "path label" pair per line)
-compat.py                     path setup and seeding helpers for the analysis scripts
+compat.py                     path setup and seeding helpers
 model/
   backbone.py                 competitive Gabor block and Transformer encoder (original CTSNet code)
   base.py                     Gabor bank, competitive block wrapper, aggregation
   heads.py                    ArcFace head (s = 30, m = 0.5) used by every model in the paper
-  pre.py, cnn.py              preprocessing helpers and plain CNN baselines
-  ctsnetold.py, ctsnet_z.py, ctsnet_temper.py, ctsnet_taub2.py, ctsnet_taub3.py
-                              successive CTSNet implementations (see "Version note")
+  cnn.py                      plain CNN baselines (ResNet-18, VGG-16)
+  ctsnet_taub3.py             the submitted model as a single readable file
   CCNet.py, CompNet.py, sf2net.py, SF2Net/, co3net/   re-implementations of the compared models
-  registry.json               name -> module map for the 76 variants below
-  ablation/<scheme>/model.py  scale-order grid, fusion rules, width and calibration variants
+  registry.json               name -> module map for the 27 schemes below
+  ablation/<scheme>/model.py  submitted model, scale-order grid, aggregation rules
 eval/
   evaluate.py                 closed-set Rank-1, open-set EER, ROC, optional perturbation
+  cross_eval.py               source -> target transfer, one cell or the full matrix
   perturb.py                  brightness / blur / noise / down-sampling operators
   profile_eff.py              parameter, MAC and latency measurement
   check_heads.py              verifies that every model uses the same ArcFace head
 dataset/<name>/{train,val,test}.txt, label_map.csv, stats.json
                               identity-disjoint splits used in the paper (seed 42, 10% / 10%)
-reports/*.csv                 measurements behind the reported tables
-_probe_pth.py                 closed-set evaluation of one checkpoint
-_probe_cross_tta.py           cross-dataset evaluation (source head discarded)
-_matrix6.py                   full N x N transfer matrix
-_seed_eval.py, _seed_stats.py three-seed repeats
-_rebuild_t4.py, _rebuild_table5_multi.py, _build_tables_taub3.py, _build_robust_tables.py,
-_eff_taub3.py                 table generation from the CSVs above
-_fig_*.py                     kernel, branch-score, Grad-CAM and weight-flow figures
+reports/*.csv                 measurements behind every reported table
+run_taub3_all.ps1, run_taub3_seeds.ps1, run_robust_seeds.ps1, run_vit128w2048_batch.ps1
+                              batch launchers used for the reported runs
 ```
+
+Only the schemes that appear in the paper are shipped:
+
+| Group | Schemes |
+| --- | --- |
+| Submitted model | `ctsnet_vit128_w2048_taub3` (45.57M at 600 classes) |
+| Aggregation study, Table 6 | `ctsnet_vit128_w2048`, `_tau`, `_l2`, `_znl`, `_catlin`, `fusion_equal_v128`, `fusion_fixed_v128`, `fusion_chanattn_v128`, `fusion_mlp_v128` |
+| Scale-order grid, Table 5 | `ctsnet_so_{l1m1s1,l1m1s2,l1m2s1,l2m1s1,l2m1s2,l2m2s1,l2m2s2,novit}` and the same eight with `_tb` (final aggregation) |
+| Parent implementation | `ctsnet_vit128`, imported by the width-2048 variants |
+| Compared baselines | `co3net`, `compnet`, `ccnet`, `sf2net`, `resnet18` |
 
 ## Environment
 
@@ -110,8 +114,10 @@ Useful environment variables: `CTSNET_NUM_WORKERS=0` if the data loader dead-loc
 ```
 python eval/evaluate.py --dataset Tongji --exp ctsnet_vit128_w2048_taub3 --split test
 python eval/evaluate.py --dataset Tongji --exp ctsnet_vit128_w2048_taub3 --split test --perturb blur --level 9
-python _probe_cross_tta.py --exp ctsnet_vit128_w2048_taub3 --train-ds Tongji --test-ds CASIA --ckpt <best.pth>
-python _matrix6.py --exps ctsnet_vit128_w2048_taub3:ctsnet_vit128_w2048_taub3_s0 --self --out reports/matrix.csv
+python eval/cross_eval.py --exp ctsnet_vit128_w2048_taub3 --train-ds Tongji --test-ds CASIA IITD PolyU COEP REST
+python eval/cross_eval.py --exp ctsnet_vit128_w2048_taub3 --train-ds Tongji CASIA IITD PolyU COEP REST \
+    --test-ds Tongji CASIA IITD PolyU COEP REST --csv reports/matrix_6x6.csv
+python eval/profile_eff.py --exp ctsnet_vit128_w2048_taub3 --dataset Tongji
 ```
 
 Cross-dataset evaluation discards the source classifier, so no target image, label or template
@@ -119,28 +125,28 @@ takes part in training or model selection.
 
 ## Reported numbers and how to regenerate them
 
-| Result | Script | Data |
-| --- | --- | --- |
-| Table 4, full transfer matrix | `_rebuild_t4.py` | `reports/cross_6x6_taub3_s0.csv` |
-| Table 5, scale-order grid, 4 sources | `_rebuild_table5_multi.py` | `reports/table5_multisrc.csv` |
-| Table 7, per-branch truncation | `_build_tables_taub3.py` | branch embeddings from the checkpoint |
-| Table 8, perturbation study | `_build_robust_tables.py` | `reports/tau_robust.csv` |
-| Table 9, accuracy/efficiency | `_eff_taub3.py` | measured on the same GPU as the paper |
-| Table 10, multispectral matrix | `reports/multispec_summary.csv` (per cell), `multispec_agg.csv` (averages) | four-band PolyU runs |
-| Response letter Table R2, three seeds | `_seed_stats.py` | `reports/cross_6x6_taub3_s{0,1,2}.csv` |
+| Result | Data in `reports/` |
+| --- | --- |
+| Table 4, full transfer matrix | `cross_6x6_taub3_s0.csv` |
+| Table 5, scale-order grid, four sources | `table5_multisrc.csv` |
+| Table 7, per-branch truncation | `taub3_branch.csv` |
+| Table 8, perturbation study | `tau_robust.csv`, `taub3_robust.csv` |
+| Table 9, accuracy/efficiency | measured with `eval/profile_eff.py` on the same GPU as the paper |
+| Table 10, multispectral matrix | `multispec_summary.csv` (per cell), `multispec_agg.csv` (averages) |
+| Response letter Table R2, three seeds | `cross_6x6_taub3_s{0,1,2}.csv`, `multiseed.csv` |
 
 `reports/cross_6x6_taub3_s0.csv` reproduces the seed-0 row of the paper (99.17 / 0.51 on Tongji and
 87.53 / 5.14 over the twenty transfer cells); seeds 1 and 2 give 87.17 / 5.39 and 87.38 / 5.18.
 
-## Version note
+## Model variants
 
-`model/ctsnetold.py` is the original implementation with the competitive aggregation inlined in the
-forward pass; `ctsnet_z.py` keeps the same scoring with a z-score front end; `ctsnet_temper.py`
-adds the learnable softmax temperature; `ctsnet_taub2.py` and `ctsnet_taub3.py` add per-branch
-offsets with the two length-quota initialisations. The submitted model is
-`ablation/ctsnet_vit128_w2048_taub3`. The function that scores the three branches is still called
-`ACA` for continuity with the earlier implementation, although it now applies a temperature-scaled
-softmax plus a fixed offset prior.
+`model/ctsnet_taub3.py` is the submitted model as one readable file. The function that scores the
+three branches is still called `ACA` for continuity with the earlier implementation, although it now
+applies a temperature-scaled softmax plus a learned per-branch offset, initialised from the branch
+lengths ($\delta = 0.20$, bias $(-0.200, +0.115, +0.085)$). Aggregation variants used in the
+ablation (plain ACA, learned temperature only, per-branch $L_2$, main-branch $z$-score,
+concatenation, equal / fixed / channel-attention / MLP weighting) live in `model/ablation/` and
+differ from the submitted model only in the combination of the three branch embeddings.
 
 ## Weights
 

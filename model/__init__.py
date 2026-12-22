@@ -1,41 +1,40 @@
 # -*- coding: utf-8 -*-
-"""
-模型目录
+"""Model zoo used by the paper.
 
-两套东西并存，互不影响：
+Two groups live side by side and do not interfere:
 
-1. 老工程的基线模型（原样保留）：CCNet / CompNet / sf2net / cnn 等，
-   `from model import ccnet, CompNet, SF2Net` 仍可用。
+1. Compared baselines: ``CompNet.py``, ``CCNet.py``, ``sf2net.py`` (+ the
+   vendored ``SF2Net/`` package), ``cnn.py`` (ResNet-18 / VGG-16) and
+   ``co3net/``, all with the shared ArcFace head of ``heads.py``.
 
-2. 本文消融方案，统一收在 model/ablation/ 下，每个方案一个文件夹：
-       model/ablation/<方案名>/model.py                 模型定义，统一暴露 build(num_classes)
-       model/ablation/<方案名>/weights/<数据集>_weights/  该方案在该数据集上的权重与日志
+2. CTSNet and its ablations, one directory per scheme under ``model/ablation``:
+       model/ablation/<scheme>/model.py                  exposes build(num_classes)
+       model/ablation/<scheme>/weights/<dataset>_weights/ weights and logs
 
-   尺度-阶次网格（9 个，含原始；参数量统一对齐到 46.50M）
-       ctsnet_orig        L1 M2 S2 + ViT（原生 CTSNet，已有权重，作为基准）
-       ctsnet_l1m1s1      全一阶
-       ctsnet_l1m1s2      仅小核二阶
-       ctsnet_l1m2s1      仅中核二阶
-       ctsnet_l2m1s1      仅大核二阶
-       ctsnet_l2m1s2      大核 + 小核二阶
-       ctsnet_l2m2s1      大核 + 中核二阶
-       ctsnet_l2m2s2      全二阶
-       ctsnet_novit       L1 M2 S2 去掉 Transformer
-    投影宽度由 base.PARAM_TARGET 闭式反推，各变体 /-1% 内对齐（见 README 表）
-   融合机制（6 个，结构不变只换融合）
-       fusion_equal / fusion_fixed / fusion_chanattn / fusion_mlp / fusion_normmag
+   Submitted model (45.57M parameters at 600 classes, D = 2048, ViT width 128)
+       ctsnet_vit128_w2048_taub3   L1 M2 S2, ACA + learned temperature + learned offsets
+   Width-2048 variants used by the aggregation study (Table 6)
+       ctsnet_vit128_w2048         plain ACA, no temperature
+       ..._tau                      + learned temperature
+       ..._l2                       per-branch L2 normalisation, then mean score
+       ..._znl                      main branch z-normalised, then mean score
+       ..._catlin                   three branches concatenated, one linear layer
+       ctsnet_vit128                parent implementation (projection 1024), kept because
+                                    the width-2048 variants import it
+   Scale-order grid (Table 5): the eight L/M/S assignments plus the Transformer-free
+   variant, in two flavours -- plain ACA (``ctsnet_so_*``) and the final aggregation
+   (``ctsnet_so_*_tb``), so a grid row and the proposed model differ only in the
+   assignment.
+   Aggregation rules (Table 6): ``fusion_equal_v128``, ``fusion_fixed_v128``,
+   ``fusion_chanattn_v128``, ``fusion_mlp_v128``.
 
-   外部比较基线（与 CompNet / CCNet / SF2Net 平级，都在 model/ 根下）
-       co3net/    model/co3net/model.py + compnet_official.py（官方 backbone + 统一头）
-       CompNet.py / CCNet.py / sf2net.py / cnn.py（resnet18、vgg16）
-       权重：model/<基线名>/weights/<数据集>_weights/<基线名>_s<seed>/
+3. One classifier for everything: every ArcFace head comes from ``model/heads.py``
+   (s = 30, m = 0.5, easy_margin = False); only the embedding width follows the
+   architecture. Check with ``python eval/check_heads.py``.
 
-3. 分类头唯一：所有方案的 ArcFace 都来自 model/heads.py（s=30, m=0.5, easy_margin=False），
-   只有 embedding 维度随架构不同。自检：python test/check_heads.py
-
-用法：
+Usage:
     from model import get_model, list_models, weights_dir
-    net = get_model("ctsnet_l1m1s1", num_classes=600)
+    net = get_model("ctsnet_vit128_w2048_taub3", num_classes=600)
 """
 import importlib
 import importlib.util
@@ -99,9 +98,8 @@ __all__ = ["ccnet", "CompNet", "SF2Net", "get_model", "list_models", "describe",
 REGISTRY = json.loads((_DIR / "registry.json").read_text(encoding="utf-8"))
 
 ALIASES = {
-    "ctsnet": "ctsnet_orig",
-    "A1_orig": "ctsnet_orig",
-    "CTSNet": "ctsnet_orig",
+    "ctsnet": "ctsnet_vit128_w2048_taub3",
+    "CTSNet": "ctsnet_vit128_w2048_taub3",
 }
 
 ORDER_MODELS = [k for k, v in REGISTRY.items() if v["kind"] == "order"]

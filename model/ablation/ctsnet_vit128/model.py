@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ctsnet_vit128 —— ViT 嵌入维度 512→128（其余结构与 ctsnet_orig 一致）
+"""ctsnet_vit128 —— ViT embedding width 512 -> 128, everything else identical to the L1-M2-S2 backbone
 
 改动只有两处：
     ViT(..., dim=128, ...)                     # 原 512
@@ -24,7 +24,7 @@ from base import cts, make_arcface   # noqa: E402
 
 VIT_DIM = 128
 GRID = 7                     # ViT 输入特征图 7×7
-OUT_DIM = int(os.environ.get("CTS_DIM", "1024"))   # 三支投影宽度，默认与 ctsnet_orig 一致
+OUT_DIM = int(os.environ.get("CTS_DIM", "1024"))   # branch projection width; default matches the L1-M2-S2 backbone
 
 
 def build(num_classes):
