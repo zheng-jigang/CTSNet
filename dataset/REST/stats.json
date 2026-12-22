@@ -1,0 +1,25 @@
+{
+  "dataset": "REST",
+  "root": "D:\\palmprintrecognition\\dataset\\REST_dataset_pklnet_extracted_roi",
+  "num_classes": 358,
+  "num_images": {
+    "train": 875,
+    "val": 358,
+    "test": 716
+  },
+  "per_class_mode": {
+    "train": 6,
+    "val": 1,
+    "test": 2
+  },
+  "dropped_classes": [],
+  "split_policy": {
+    "seed": 42,
+    "val_ratio": 0.1,
+    "test_ratio": 0.1,
+    "min_big": 2,
+    "small_val": 1,
+    "small_test": 2,
+    "min_per_class": 5
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "dataset": "Tongji",
+  "root": "D:\\palmprintrecognition\\dataset\\Tongji",
+  "num_classes": 600,
+  "num_images": {
+    "train": 9601,
+    "val": 1200,
+    "test": 1200
+  },
+  "per_class_mode": {
+    "train": 17,
+    "val": 2,
+    "test": 2
+  },
+  "dropped_classes": [
+    {
+      "dir": "split_out",
+      "n_images": 0
+    }
+  ],
+  "split_policy": {
+    "seed": 42,
+    "val_ratio": 0.1,
+    "test_ratio": 0.1,
+    "min_big": 2,
+    "small_val": 1,
+    "small_test": 2,
+    "min_per_class": 5
+  }
+}

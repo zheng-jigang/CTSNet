@@ -1,0 +1,15 @@
+# trained weights, logs and intermediate outputs are not tracked
+model/**/weights/
+model/**/ckpts/
+**/*.pth
+**/*.pt
+**/*.ckpt
+logs/
+output/
+__pycache__/
+*.pyc
+.idea/
+.ipynb_checkpoints/
+*.aux
+*.log
+*.out

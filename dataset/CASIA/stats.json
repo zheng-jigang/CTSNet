@@ -1,0 +1,25 @@
+{
+  "dataset": "CASIA",
+  "root": "D:\\palmprintrecognition\\dataset\\CASIA_dataset_pklnet_extracted_roi",
+  "num_classes": 620,
+  "num_images": {
+    "train": 3418,
+    "val": 844,
+    "test": 1240
+  },
+  "per_class_mode": {
+    "train": 14,
+    "val": 2,
+    "test": 2
+  },
+  "dropped_classes": [],
+  "split_policy": {
+    "seed": 42,
+    "val_ratio": 0.1,
+    "test_ratio": 0.1,
+    "min_big": 2,
+    "small_val": 1,
+    "small_test": 2,
+    "min_per_class": 5
+  }
+}

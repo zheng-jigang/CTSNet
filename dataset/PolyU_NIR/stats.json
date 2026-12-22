@@ -1,0 +1,25 @@
+{
+  "dataset": "PolyU_NIR",
+  "root": "D:\\palmprintrecognition\\dataset\\polyu_multi\\NIR",
+  "num_classes": 500,
+  "num_images": {
+    "train": 4000,
+    "val": 1000,
+    "test": 1000
+  },
+  "per_class_mode": {
+    "train": 8,
+    "val": 2,
+    "test": 2
+  },
+  "dropped_classes": [],
+  "split_policy": {
+    "seed": 42,
+    "val_ratio": 0.1,
+    "test_ratio": 0.1,
+    "min_big": 2,
+    "small_val": 1,
+    "small_test": 2,
+    "min_per_class": 5
+  }
+}

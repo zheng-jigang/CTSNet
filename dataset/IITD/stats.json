@@ -1,0 +1,25 @@
+{
+  "dataset": "IITD",
+  "root": "D:\\palmprintrecognition\\dataset\\IITD_dataset_official_renamed",
+  "num_classes": 460,
+  "num_images": {
+    "train": 1221,
+    "val": 460,
+    "test": 920
+  },
+  "per_class_mode": {
+    "train": 4,
+    "val": 1,
+    "test": 2
+  },
+  "dropped_classes": [],
+  "split_policy": {
+    "seed": 42,
+    "val_ratio": 0.1,
+    "test_ratio": 0.1,
+    "min_big": 2,
+    "small_val": 1,
+    "small_test": 2,
+    "min_per_class": 5
+  }
+}

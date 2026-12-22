@@ -1,0 +1,30 @@
+# -*- coding: utf-8 -*-
+"""ctsnet_so_l2m1s2_tb -- large and small cascaded (L2-M1-S2), final aggregation
+
+Order grid under the final aggregation rule: aca_tb (ACA + learned temperature + learned
+offsets). Width is the shipped one (ViT dim 128, projection D = 2048), so the only thing
+this variant changes relative to the proposed model is the stage assignment.
+"""
+import sys
+from pathlib import Path
+
+_BASE = next(p for p in Path(__file__).resolve().parents if (p / "base.py").exists())
+if str(_BASE) not in sys.path:
+    sys.path.insert(0, str(_BASE))
+
+try:
+    from ...base import build_matched
+except ImportError:
+    from base import build_matched
+
+
+ORDERS = {'L': 2, 'M': 1, 'S': 2}
+USE_VIT = True
+FUSION = "aca_tb"
+VIT_DIM = 128
+OUT_DIM = 2048
+
+
+def build(num_classes, **_):
+    return build_matched(num_classes, ORDERS, use_vit=USE_VIT, fusion=FUSION,
+                         target_params=None, vit_dim=VIT_DIM, dim=OUT_DIM)

@@ -1,0 +1,11 @@
+torch>=2.4
+torchvision>=0.19
+numpy>=1.26
+scipy>=1.11
+Pillow>=10.0
+opencv-python>=4.9
+matplotlib>=3.8
+einops>=0.7
+thop>=0.1.1
+tqdm>=4.66
+python-docx>=1.1

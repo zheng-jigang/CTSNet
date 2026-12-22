@@ -1,0 +1,25 @@
+{
+  "dataset": "PolyU",
+  "root": "D:\\palmprintrecognition\\dataset\\polyu",
+  "num_classes": 386,
+  "num_images": {
+    "train": 6204,
+    "val": 773,
+    "test": 773
+  },
+  "per_class_mode": {
+    "train": 21,
+    "val": 3,
+    "test": 3
+  },
+  "dropped_classes": [],
+  "split_policy": {
+    "seed": 42,
+    "val_ratio": 0.1,
+    "test_ratio": 0.1,
+    "min_big": 2,
+    "small_val": 1,
+    "small_test": 2,
+    "min_per_class": 5
+  }
+}
