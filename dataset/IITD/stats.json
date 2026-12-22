@@ -1,6 +1,6 @@
 {
   "dataset": "IITD",
-  "root": "D:\\palmprintrecognition\\dataset\\IITD_dataset_official_renamed",
+  "root": "<DATA_ROOT>/IITD_dataset_official_renamed",
   "num_classes": 460,
   "num_images": {
     "train": 1221,

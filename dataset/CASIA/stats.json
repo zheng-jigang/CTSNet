@@ -1,6 +1,6 @@
 {
   "dataset": "CASIA",
-  "root": "D:\\palmprintrecognition\\dataset\\CASIA_dataset_pklnet_extracted_roi",
+  "root": "<DATA_ROOT>/CASIA_dataset_pklnet_extracted_roi",
   "num_classes": 620,
   "num_images": {
     "train": 3418,

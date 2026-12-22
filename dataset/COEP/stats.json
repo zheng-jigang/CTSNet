@@ -1,6 +1,6 @@
 {
   "dataset": "COEP",
-  "root": "D:\\palmprintrecognition\\dataset\\littleSamplesDataset\\COEP_dataset_pklnet_extracted_roi",
+  "root": "<DATA_ROOT>/littleSamplesDataset\\COEP_dataset_pklnet_extracted_roi",
   "num_classes": 163,
   "num_images": {
     "train": 816,

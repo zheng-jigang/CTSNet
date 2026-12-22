@@ -1,42 +1,42 @@
 # -*- coding: utf-8 -*-
-"""
-总配置（Major Revision 补充实验）
+"""Repository-wide configuration: paths, splits, model lists, training defaults.
 
-目录约定
-    01_code/
-        model/<方案>/model.py                 模型定义
-        model/<方案>/weights/<数据集>_weights/  该方案在该数据集上的权重与日志
-        dataset/<数据集>/{train,val,test}.txt  三段划分
-        test/                                 评测、扰动、效率、汇总脚本
-        train.py                              原训练代码（未改动）
-        train_reuse.py                        训练入口（复用 train.py）
-        run_all.py                            一键总控
+Layout assumed by this file
+    train.py / train_reuse.py / train_ft.py   training entry points
+    model/<scheme>/model.py                    model definition (ablation schemes)
+    model/<scheme>/weights/<dataset>_weights/  weights, logs and curves
+    dataset/<dataset>/{train,val,test}.txt     identity-disjoint splits
+    eval/                                      evaluation, perturbation, efficiency
+    reports/                                   CSV tables reproduced in the paper
+
+Every path can be redirected with an environment variable, so the repository
+runs unchanged on another machine or from a different working directory.
 """
 from pathlib import Path
+import os
+import sys
 
-# ---------------------------------------------------------------- 路径
+# ---------------------------------------------------------------- paths
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_ROOT = BASE_DIR / "model"
-ABLATION_DIR = MODEL_ROOT / "ablation"   # 消融方案（ctsnet_* / fusion_*）统一收在这里
+ABLATION_DIR = MODEL_ROOT / "ablation"   # ablation schemes (ctsnet_* / fusion_*)
 ABLATION_PREFIXES = ("ctsnet_", "fusion_")
 DATASET_DIR = BASE_DIR / "dataset"
-TEST_DIR = BASE_DIR / "test"
+EVAL_DIR = BASE_DIR / "eval"
+TEST_DIR = EVAL_DIR                      # legacy alias, kept for old scripts
 REPORT_DIR = BASE_DIR / "reports"
 ORIG_TRAIN = BASE_DIR / "train.py"
 
-MODEL_HOME = Path(r"D:\PythonProject3")                # 含 ctsnet.py（主模型真身）
-FALLBACK_MODEL_DIR = MODEL_HOME / "ctsnet" / "model"   # 老工程模型目录（备用）
-WORK_DIR = MODEL_HOME / "ctsnet" / "work"
-ATTN_DIR = MODEL_HOME / "External-Attention-pytorch"
-PYTHON = Path(r"D:\PythonProject3\.venv\Scripts\python.exe")
-# 子进程解释器候选：按顺序找第一个 import torch 成功的
-PYTHON_CANDIDATES = [
-    PYTHON,
-    Path(r"D:\PythonProject3\venv\Scripts\python.exe"),
-    Path(r"C:\Users\LENOVO\PycharmProjects\PythonProject\.venv\Scripts\python.exe"),
-]
+PYTHON = Path(os.environ.get("CTSNET_PYTHON", sys.executable))
+# Candidate interpreters for the sub-process launchers: the first one that can
+# import torch wins. Defaults to the interpreter running this file.
+PYTHON_CANDIDATES = [PYTHON]
 
-DATA_ROOT = Path(r"D:\palmprintrecognition\dataset")
+# Root of the raw palmprint databases (one sub-directory per dataset, see
+# DATASETS below). Override it with the CTSNET_DATA_ROOT environment variable,
+# e.g. ``set CTSNET_DATA_ROOT=D:\datasets`` on Windows or
+# ``export CTSNET_DATA_ROOT=~/datasets`` on Linux.
+DATA_ROOT = Path(os.environ.get("CTSNET_DATA_ROOT", BASE_DIR / "datasets"))
 
 # ---------------------------------------------------------------- 方案名
 MAIN_MODEL = "ctsnet_orig"
@@ -73,8 +73,8 @@ BASELINE_DESC = {
     "compnet":  "CompNet (T-IFS'21)",
     "ccnet":    "CCNet (T-IFS'21)",
     "sf2net":   "SF2Net (T-IFS'21)",
-    "resnet18": "ResNet-18 (ImageNet 预训练)",
-    "vgg16":    "VGG-16 (ImageNet 预训练)",
+    "resnet18": "ResNet-18 (trained from scratch)",
+    "vgg16":    "VGG-16 (trained from scratch)",
 }
 
 # ---------------------------------------------------------------- 数据集

@@ -257,9 +257,9 @@ def main():
                 "找不到带 torch 的 Python 解释器。\n"
                 f"  当前解释器：{sys.executable}（无 torch）\n"
                 "  三选一：\n"
-                "    1) 用对解释器：D:\\PythonProject3\\.venv\\Scripts\\python.exe run_all.py --stage all\n"
-                "    2) 显式指定：run_all.py --python D:\\PythonProject3\\.venv\\Scripts\\python.exe ...\n"
-                "    3) 设环境变量：$env:CTSNET_PYTHON='D:\\PythonProject3\\.venv\\Scripts\\python.exe'")
+                f"    1) 换用装了 torch 的解释器：<venv-python> run_all.py --stage all\n"
+                f"    2) 显式指定：run_all.py --python <venv-python> ...\n"
+                "    3) 设环境变量：$env:CTSNET_PYTHON='<venv-python>'")
         py = Path(sys.executable)
 
     C.REPORT_DIR.mkdir(parents=True, exist_ok=True)

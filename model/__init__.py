@@ -50,22 +50,20 @@ _DIR = Path(__file__).resolve().parent
 if str(_DIR) not in sys.path:
     sys.path.insert(0, str(_DIR))
 
-# 老工程的 sf2net.py 里有 `from SF2Net.vit import ViT`。
-# 真正的包在 D:\PythonProject3\ctsnet\model\SF2Net；而 01_code\model\sf2net\
-# 只是同名（仅小写）的权重目录，Windows 大小写不敏感会把它当成 SF2Net，
-# 导致 `No module named 'SF2Net.vit'`。这里显式把真包注册进 sys.modules。
+# The SF2Net baseline is vendored as ``model/SF2Net`` (upstream code, see the
+# file headers) and its modules import ``SF2Net.vit`` as a top-level package.
+# Register that package explicitly so the import works from any working
+# directory.
 def _register_sf2net_package():
     if "SF2Net" in sys.modules:
         return
-    for cand in (Path(r"D:\PythonProject3\ctsnet\model\SF2Net"),
-                 Path(r"D:\PythonProject3\SF2Net\model\SF2Net")):
-        if (cand / "vit.py").exists():
-            import types
-            pkg = types.ModuleType("SF2Net")
-            pkg.__path__ = [str(cand)]
-            pkg.__package__ = "SF2Net"
-            sys.modules["SF2Net"] = pkg
-            return
+    cand = _DIR / "SF2Net"
+    if (cand / "vit.py").exists():
+        import types
+        pkg = types.ModuleType("SF2Net")
+        pkg.__path__ = [str(cand)]
+        pkg.__package__ = "SF2Net"
+        sys.modules["SF2Net"] = pkg
 
 
 _register_sf2net_package()

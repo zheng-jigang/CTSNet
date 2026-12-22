@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
-"""第二阶段微调：从 best.pth 续训几个 epoch（低学习率余弦），只在验证准确率提升时保存 best_ft.pth
+"""Second-stage fine-tuning.
 
-用法：
+Continues from ``best.pth`` for a few epochs with a low cosine learning rate and
+keeps ``best_ft.pth`` whenever the validation accuracy improves.
+
+Usage::
+
     python train_ft.py --scheme ctsnet_vit128_w2048 --dataset Tongji --epochs 12 --lr 3e-5
 """
 import argparse
@@ -13,7 +17,6 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader
-from torchvision import transforms
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -23,6 +26,7 @@ import compat                    # noqa: E402
 import model as MR               # noqa: E402
 
 compat.prepare()
+from augment import AUG_PAPER, build_eval_transform, build_train_transform  # noqa: E402
 from PalmprintDataset import PalmprintDataset   # noqa: E402
 
 
@@ -69,18 +73,8 @@ def main():
     net.load_state_dict(ck["model"] if "model" in ck else ck, strict=True)
     log(logf, f"loaded {src} (epoch {ck.get('epoch')}, best_val {ck.get('best_val_acc')})")
 
-    tf_tr = transforms.Compose([
-        transforms.Resize((128, 128)),
-        transforms.RandomHorizontalFlip(p=0.5),
-        transforms.ColorJitter(brightness=0.2, contrast=0.2),
-        transforms.ToTensor(),
-        transforms.Normalize([0.5], [0.5]),
-    ])
-    tf_va = transforms.Compose([
-        transforms.Resize((128, 128)),
-        transforms.ToTensor(),
-        transforms.Normalize([0.5], [0.5]),
-    ])
+    tf_tr = build_train_transform((128, 128), AUG_PAPER)
+    tf_va = build_eval_transform((128, 128))
     tr = PalmprintDataset(txt=str(C.split_dir(ds) / "train.txt"), transform=tf_tr, target_size=(128, 128))
     va = PalmprintDataset(txt=str(C.split_dir(ds) / "val.txt"), transform=tf_va, target_size=(128, 128))
     trl = DataLoader(tr, batch_size=args.batch_size, shuffle=True, num_workers=0, pin_memory=True)

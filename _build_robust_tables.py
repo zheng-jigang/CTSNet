@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
-"""重建表 9（逐库 seed-0 + 四库均值±sd）与表 10（六方法逐条件对比），并打印 §5.6 所需统计。"""
-import csv, statistics as st
+"""Rebuild the robustness tables (per-dataset seed-0 values and the four-dataset mean +- sd)."""
+import csv
+import os
+import statistics as st
 from pathlib import Path
 
-R = Path(r"C:\Users\LENOVO\Desktop\02_研究项目\ctsnet\01_code\reports")
-T = Path(r"C:\Users\LENOVO\Desktop\02_研究项目\ctsnet\02_paper\visualcomputer_r2\tables")
+ROOT = Path(__file__).resolve().parent
+R = Path(os.environ.get("CTSNET_REPORTS", ROOT / "reports"))
+T = Path(os.environ.get("CTSNET_TABLES", ROOT / "paper" / "tables"))
 DS = ["Tongji", "CASIA", "IITD", "PolyU"]
 
 rows = list(csv.DictReader(open(R / "taub3_robust.csv", encoding="utf-8")))

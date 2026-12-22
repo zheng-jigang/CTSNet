@@ -1,7 +1,8 @@
 # taub3: fill the remaining seeds so that every source has s0/s1/s2 (REST only s0).
 $ErrorActionPreference = "Continue"
 $ROOT = $PSScriptRoot
-$PY = "D:\PythonProject3\.venv\Scripts\python.exe"
+# Interpreter: set $env:CTSNET_PYTHON to use a specific venv; defaults to the active python.
+$PY = if ($env:CTSNET_PYTHON) { $env:CTSNET_PYTHON } else { "python" }
 Set-Location $ROOT
 
 $SCHEME = "ctsnet_vit128_w2048_taub3"
@@ -11,8 +12,6 @@ function Note($t) { "$(Get-Date -Format 'MM-dd HH:mm:ss') $t" | Tee-Object -File
 function Ckpt($ds, $s) {
     Join-Path $ROOT "model\ablation\$SCHEME\weights\${ds}_weights\${SCHEME}_${TAG}_s$s\ckpts\best.pth"
 }
-
-$env:CTSNET_AUG = "affine+erase"
 $env:CTSNET_NUM_WORKERS = "0"
 
 Note "=== taub3 seed fill start ==="

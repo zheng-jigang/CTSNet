@@ -1,6 +1,6 @@
 {
   "dataset": "PolyU",
-  "root": "D:\\palmprintrecognition\\dataset\\polyu",
+  "root": "<DATA_ROOT>/polyu",
   "num_classes": 386,
   "num_images": {
     "train": 6204,

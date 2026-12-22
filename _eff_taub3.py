@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""在定版 taub3 检查点（Tongji s0）上重测效率，与 τ 版口径对照。"""
+"""Efficiency measurement (parameters, MACs, latency) on the released checkpoints."""
 import json
 import sys
 import time
@@ -7,9 +7,9 @@ from pathlib import Path
 
 import torch
 
-ROOT = Path(r"C:\Users\LENOVO\Desktop\02_研究项目\ctsnet\01_code")
+ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "test"))
+sys.path.insert(0, str(ROOT / "eval"))
 
 import config as C          # noqa: E402
 import compat               # noqa: E402

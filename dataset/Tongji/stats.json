@@ -1,6 +1,6 @@
 {
   "dataset": "Tongji",
-  "root": "D:\\palmprintrecognition\\dataset\\Tongji",
+  "root": "<DATA_ROOT>/Tongji",
   "num_classes": 600,
   "num_images": {
     "train": 9601,

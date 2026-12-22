@@ -11,12 +11,13 @@
 输出：覆盖 02_paper/visualcomputer_r2/tables/ 下同名 tex
 """
 import csv
+import os
 import statistics as st
 from pathlib import Path
 
-ROOT = Path(r"C:\Users\LENOVO\Desktop\02_研究项目\ctsnet\01_code")
+ROOT = Path(__file__).resolve().parent
 R = ROOT / "reports"
-T = Path(r"C:\Users\LENOVO\Desktop\02_研究项目\ctsnet\02_paper\visualcomputer_r2\tables")
+T = Path(os.environ.get("CTSNET_TABLES", ROOT / "paper" / "tables"))
 DS5 = ["Tongji", "CASIA", "IITD", "PolyU", "COEP"]
 NAMES = ["L", "M", "S"]
 HEAD = "% 由 _build_tables_taub3.py 生成，勿手改\n"

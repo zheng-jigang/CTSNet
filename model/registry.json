@@ -1,0 +1,382 @@
+{
+  "ctsnet_orig": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "论文原配置 L一阶 + M二阶 + S二阶（L1M2S2），ViT 接 L 之后；投影 1024，46.50M（已有权重）"
+  },
+  "ctsnet_d2048": {
+    "kind": "fusion",
+    "fusion": "aca",
+    "desc": "投影宽度 1024→2048 的容量对照（实验性，非参数量对齐）：结构同 ctsnet_orig，仅三支 fc 与 ArcFace 加宽"
+  },
+  "ctsnet_d512": {
+    "kind": "fusion",
+    "fusion": "aca",
+    "desc": "投影宽度 1024→512 的轻量化对照：结构同 ctsnet_orig，仅三支 fc 与 ArcFace 收窄"
+  },
+  "ctsnet_l1m1s1": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "全一阶 L1M1S1；投影 1408，46.20M（对齐 −0.6%）"
+  },
+  "ctsnet_l1m1s2": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "L1M1S2：仅小核改二阶；投影 1184，46.57M（+0.2%）"
+  },
+  "ctsnet_l1m2s1": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "L1M2S1：仅中核改二阶；投影 1184，46.06M（−0.9%）"
+  },
+  "ctsnet_l2m1s1": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "L2M1S1：仅大核改二阶；投影 1408，46.20M（−0.6%）"
+  },
+  "ctsnet_l2m1s2": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "L2M1S2：大核+小核二阶；投影 1184，46.57M（+0.2%）"
+  },
+  "ctsnet_l2m2s1": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "L2M2S1：大核+中核二阶；投影 1184，46.06M（−0.9%）"
+  },
+  "ctsnet_l2m2s2": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "全二阶 L2M2S2；投影 1024，46.50M（+0.0%）"
+  },
+  "ctsnet_novit": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "L1M2S2 去掉 Transformer（L 支 1176 维直接投影）；投影 2816，46.54M（+0.1%）"
+  },
+  "ctsnet_dmfo": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "深度匹配的一阶对照：L1M2S2 结构不变，第二级 Gabor 带通换成同尺寸普通卷积（一阶）；投影 1024，参数量对齐 46.50M"
+  },
+  "fusion_equal": {
+    "kind": "fusion",
+    "fusion": "equal",
+    "desc": "三支等权平均（无参数）"
+  },
+  "fusion_fixed": {
+    "kind": "fusion",
+    "fusion": "fixed",
+    "desc": "固定权重 0.40/0.35/0.25"
+  },
+  "fusion_chanattn": {
+    "kind": "fusion",
+    "fusion": "chanattn",
+    "desc": "通道注意力式 SE 门控"
+  },
+  "fusion_mlp": {
+    "kind": "fusion",
+    "fusion": "mlp",
+    "desc": "MLP 预测样本级权重"
+  },
+  "fusion_taub3": {
+    "kind": "fusion",
+    "fusion": "aca_tb",
+    "desc": "定版规则：ACA + 可学习温度 + 逐支偏置（1024 维消融版）"
+  },
+  "fusion_znorml": {
+    "kind": "fusion",
+    "fusion": "znorml",
+    "desc": "主分支 Z 归一化后再打分融合"
+  },
+  "fusion_catlin": {
+    "kind": "fusion",
+    "fusion": "catlin",
+    "desc": "三支拼接 + 单层线性映射到输出维度"
+  },
+  "fusion_normmag": {
+    "kind": "fusion",
+    "fusion": "normmag",
+    "desc": "按特征 L2 幅值归一化加权"
+  },
+  "co3net": {
+    "kind": "baseline",
+    "fusion": "concat",
+    "desc": "CO3Net（CompNet, T-IFS 2021）官方 backbone，三支 concat + FC；分类头与本文模型统一（s=30, m=0.5）"
+  },
+  "ctsnet_temper": {
+    "kind": "fusion",
+    "fusion": "aca_t",
+    "desc": "ACA + 可学习温度 τ：w=softmax(支路均值/τ)，实体在 model/ctsnet_temper.py；46.50M"
+  },
+  "ctsnet_innorm": {
+    "kind": "fusion",
+    "fusion": "innorm",
+    "desc": "分支独立 L2 归一后打分（三支各归一，τ=1）"
+  },
+  "ctsnet_grpnorm": {
+    "kind": "fusion",
+    "fusion": "grpnorm",
+    "desc": "分组归一：L 单独，M/S 共享归一尺度（τ=1）"
+  },
+  "ctsnet_scoz": {
+    "kind": "fusion",
+    "fusion": "scoz",
+    "desc": "只对三支打分做样本内 z-score（特征不动，τ=1）"
+  },
+  "ctsnet_l2": {
+    "kind": "fusion",
+    "fusion": "l2",
+    "desc": "打分=L2 范数 ‖f_k‖₂，w=softmax(s/τ)，τ=1（能量型）"
+  },
+  "ctsnet_std": {
+    "kind": "fusion",
+    "fusion": "std",
+    "desc": "打分=标准差 std_d(f_k)，w=softmax(s/τ)，τ=1（离散度型）"
+  },
+  "ctsnet_lin": {
+    "kind": "fusion",
+    "fusion": "lin",
+    "desc": "可学习线性打分 s_k=a_k·f_k+b_k，a 初始 1/D（起点等价 ACA 均值）"
+  },
+  "ctsnet_pcos": {
+    "kind": "fusion",
+    "fusion": "pcos",
+    "desc": "打分=各支对自建类别原型的最大余弦相似度，增益可学习（+1.84M 参数）"
+  },
+  "ctsnet_paaca": {
+    "kind": "fusion",
+    "fusion": "paaca",
+    "desc": "先验锚定的分组竞争融合（PA-ACA）：打分改为与可学习方向的余弦（消掉直流电平），1024 维切 8 组各自竞争后平均，尺度先验 L=0.55/M=S=0.225 初始化；+1028 参数"
+  },
+  "ctsnet_padg": {
+    "kind": "fusion",
+    "fusion": "padg",
+    "desc": "退化感知的先验锚定融合（PA-Deg）：logits = cos(u,f)/tau + b_k + gamma_k*gn，gn 由逐样本 Laplacian 方差给出（免标签），gamma 符号由频带实测反推；先验 L=0.34/M=0.37/S=0.29；+1031 参数"
+  },
+  "ctsnet_padg2": {
+    "kind": "fusion",
+    "fusion": "padg2",
+    "desc": "PA-Deg v2：只把 gamma 改成 [+0.8, 0, -0.8] —— 频带实测显示 M 在 clean 与 blur/down 下都是最好的锚、S 在两端都最差，所以负 gn 时只压 S 不抬 M；其余同 padg"
+  },
+  "ctsnet_anch": {
+    "kind": "fusion",
+    "fusion": "anch",
+    "desc": "锚一致性 ACA（Anchor-Consistent ACA）：分支特征 L2 归一化消除幅值偏置，以稳健的大尺度支 L 为锚，M/S 打分 = beta*cos(f_k,f_L)+b_k，L 只留自由偏置；仅 +4 参数"
+  },
+  "ctsnet_aln": {
+    "kind": "fusion",
+    "fusion": "aca",
+    "desc": "ViT 输出先逐维线性对齐到 cb2/cb3 的分布（scale/shift 各 1024，初值取实测统计），再走原版 ACA 的 mean(f) 打分；对齐后 mean_d(f_L)=+0.0558 与 M/S 齐平；+2048 参数"
+  },
+  "ctsnet_mixstat": {
+    "kind": "fusion",
+    "fusion": "mixstat",
+    "desc": "混合统计量竞争融合（已证伪：归一化后混合导致训不动，损失钉在 log(C)+s*m=21.4）：L/M 用 mean、S 用 var 当线索，逐支仿射映射后 softmax"
+  },
+  "ctsnet_vatt": {
+    "kind": "fusion",
+    "fusion": "vatt",
+    "desc": "向量内部注意力 + 幅值对齐融合：cb2/cb3 沿 1024 维 softmax 内部注意力并调制自身特征，ViT 缩放到两者平均幅值；L/M 用归一化均值、S 用内部注意力汇聚出置信，跨分支 softmax 得权重后乘回对齐后的原始特征；+3 参数"
+  },
+  "ctsnet_hcraft": {
+    "kind": "fusion",
+    "fusion": "hcraft",
+    "desc": "纯手工退化感知融合（零参数）：q=log10 Var(∇²x) 逐样本清晰度，w_L'=σ(1.5(q+2.60))、w_S'=σ(1.5(q+2.35))、w_M'=σ(−1.5(q+2.60))+0.15，归一化后融合三支原始特征；常数按四库实测 q 分位数手工标定，优化器无法更新融合规则"
+  },
+  "ctsnet_vit128": {
+    "kind": "fusion",
+    "fusion": "aca",
+    "desc": "ViT 嵌入维度 512→128（fc1 输入 25088→6272 = 7×7×128），其余同 ctsnet_orig；投影 1024，23.32M"
+  },
+  "ctsnet_vit128_w2048": {
+    "kind": "fusion",
+    "fusion": "aca",
+    "desc": "ViT dim 128 + 投影宽度 2048：fc1 输入 6272，三支/ArcFace 加宽到 2048；45.57M，与原版 46.50M 持平"
+  },
+  "ctsnet_so_l1m1s1": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "全一阶 L1M1S1（定版宽度 ViT128/D2048，45.57M）"
+  },
+  "ctsnet_so_l1m1s2": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "仅小核二阶 L1M1S2（定版宽度）"
+  },
+  "ctsnet_so_l1m2s1": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "仅中核二阶 L1M2S1（定版宽度）"
+  },
+  "ctsnet_so_l2m1s1": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "仅大核二阶 L2M1S1（定版宽度）"
+  },
+  "ctsnet_so_l2m1s2": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "大核+小核二阶 L2M1S2（定版宽度）"
+  },
+  "ctsnet_so_l2m2s1": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "大核+中核二阶 L2M2S1（定版宽度）"
+  },
+  "ctsnet_so_l2m2s2": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "全二阶 L2M2S2（定版宽度）"
+  },
+  "ctsnet_so_novit": {
+    "kind": "order",
+    "fusion": "aca",
+    "desc": "L1M2S2 去掉 Transformer（定版宽度，无 ViT）"
+  },
+  "fusion_equal_v128": {
+    "kind": "fusion",
+    "fusion": "equal",
+    "desc": "三支等权平均（定版宽度）"
+  },
+  "fusion_fixed_v128": {
+    "kind": "fusion",
+    "fusion": "fixed",
+    "desc": "固定权重 0.40/0.35/0.25（定版宽度）"
+  },
+  "fusion_chanattn_v128": {
+    "kind": "fusion",
+    "fusion": "chanattn",
+    "desc": "通道注意力门控（定版宽度）"
+  },
+  "fusion_mlp_v128": {
+    "kind": "fusion",
+    "fusion": "mlp",
+    "desc": "MLP 预测样本级权重（定版宽度）"
+  },
+  "fusion_scoz_v128": {
+    "kind": "fusion",
+    "fusion": "scoz",
+    "desc": "打分样本内 z-score 归一（定版宽度）"
+  },
+  "fusion_normmag_v128": {
+    "kind": "fusion",
+    "fusion": "normmag",
+    "desc": "按特征 L2 幅值归一化加权（定版宽度）"
+  },
+  "ctsnet_vit128_w2048_haca": {
+    "kind": "fusion",
+    "fusion": "haca",
+    "desc": "分层 ACA：M/S 先融合，再与 L 融合；ViT dim 128，投影 2048"
+  },
+  "ctsnet_vit128_w2048_slw": {
+    "kind": "fusion",
+    "fusion": "slw",
+    "desc": "两组权重融合：局部组(M,S)共用 w_local，全局 L 用 w_global，softmax(2) 归一；局部组按字面取 w_local*(x2+x3)（幅值 2 倍）"
+  },
+  "ctsnet_vit128_w2048_slw2": {
+    "kind": "fusion",
+    "fusion": "slw2",
+    "desc": "两组权重融合等幅版：feat = w_global*x1 + w_local*(x2+x3)/2，其余同 slw"
+  },
+  "ctsnet_vit128_w2048_lgn": {
+    "kind": "fusion",
+    "fusion": "lgn",
+    "desc": "局部-全局两组权重 + 逐样本 L2 幅值对齐：loc=(M+S)/2 与 L 各归一后乘共同尺度，再 softmax(2) 竞争"
+  },
+  "ctsnet_vit128_w2048_gate": {
+    "kind": "fusion",
+    "fusion": "gate",
+    "desc": "x2/x3 逐样本门控融合（Linear(2048,2)+softmax，+4098 参数），再与 ViT 全局支走 ACA 竞争"
+  },
+  "ctsnet_vit128_w2048_l2": {
+    "kind": "fusion",
+    "fusion": "l2",
+    "desc": "L2 能量打分替代 mean 打分（三支各自 softmax(3)，τ=1）：w=softmax([‖f1‖,‖f2‖,‖f3‖])"
+  },
+  "ctsnet_vit128_w2048_l2g": {
+    "kind": "fusion",
+    "fusion": "l2g",
+    "desc": "L2 能量打分 + 局部组共享权重：score_local=(‖f2‖+‖f3‖)/2，score_global=‖f1‖，softmax(2)，feat=w_g*x1+w_l*(x2+x3)"
+  },
+  "ctsnet_vit128_w2048_tau": {
+    "kind": "fusion",
+    "fusion": "tau",
+    "desc": "ACA 打分加可学习温度（方案3）：w=softmax(mean(f)/τ)，τ=softplus(log_tau)+0.05，+1 参数"
+  },
+  "ctsnet_vit128_w2048_taub": {
+    "kind": "fusion",
+    "fusion": "taub",
+    "desc": "ACA 打分加可学习温度 + 可学习分支偏置：w=softmax(mean(f)/τ + b)，τ=softplus(log_tau)+0.05，b 初值 0；+4 参数"
+  },
+  "ctsnet_vit128_w2048_taub2": {
+    "kind": "fusion",
+    "fusion": "taub2",
+    "desc": "tau + 可学习偏置（先验初值版）：w=softmax(mean(f)/τ + b)，b 初值 (−0.20,+0.10,+0.10)（L 略降/M/S 略升）；+4 参数，与 taub 只差初值"
+  },
+  "ctsnet_vit128_w2048_znl": {
+    "kind": "fusion",
+    "fusion": "znorml",
+    "desc": "主分支 Z 归一化后再打分融合（定版宽度 ViT128/D2048）"
+  },
+  "ctsnet_vit128_w2048_catlin": {
+    "kind": "fusion",
+    "fusion": "catlin",
+    "desc": "三支拼接 + 单层线性映射（定版宽度 ViT128/D2048，+12.6M）"
+  },
+  "ctsnet_vit128_w2048_taub3": {
+    "kind": "fusion",
+    "fusion": "taub3",
+    "desc": "tau + 可学习偏置（长度配额初值）：w=softmax((mean(f)+b)/τ)，b 初值由 b_k=−δ·(log‖f_k‖−mean)/max|·| 推出 =(−0.200,+0.115,+0.085)，δ=0.2，只用嵌入长度不碰数据；+4 参数"
+  },
+  "ctsnet_vit128_w2048_taug": {
+    "kind": "fusion",
+    "fusion": "taug",
+    "desc": "逐支仿射融合：w=softmax(γ_k·mean(f_k) + b_k)，γ 初值 1/τ0≈1.346、b 初值 0（起点等价 tau）；+6 参数"
+  },
+  "ctsnet_vit128_w2048_tau_cat": {
+    "kind": "fusion",
+    "fusion": "tau",
+    "desc": "定版 tau + CCNet 式拼接：if_second 时 cat(x_1, x_2) 进 conv1_2（cb2/cb3 下游头输入 72/36），+43,200 参数"
+  },
+  "ctsnet_so_l1m1s1_tb": {
+    "kind": "order",
+    "fusion": "aca_tb",
+    "desc": "全一阶 L1M1S1 + τ+b"
+  },
+  "ctsnet_so_l1m1s2_tb": {
+    "kind": "order",
+    "fusion": "aca_tb",
+    "desc": "仅小核二阶 L1M1S2 + τ+b"
+  },
+  "ctsnet_so_l1m2s1_tb": {
+    "kind": "order",
+    "fusion": "aca_tb",
+    "desc": "仅中核二阶 L1M2S1 + τ+b"
+  },
+  "ctsnet_so_l2m1s1_tb": {
+    "kind": "order",
+    "fusion": "aca_tb",
+    "desc": "仅大核二阶 L2M1S1 + τ+b"
+  },
+  "ctsnet_so_l2m1s2_tb": {
+    "kind": "order",
+    "fusion": "aca_tb",
+    "desc": "大核+小核二阶 L2M1S2 + τ+b"
+  },
+  "ctsnet_so_l2m2s1_tb": {
+    "kind": "order",
+    "fusion": "aca_tb",
+    "desc": "大核+中核二阶 L2M2S1 + τ+b"
+  },
+  "ctsnet_so_l2m2s2_tb": {
+    "kind": "order",
+    "fusion": "aca_tb",
+    "desc": "全二阶 L2M2S2 + τ+b"
+  },
+  "ctsnet_so_novit_tb": {
+    "kind": "order",
+    "fusion": "aca_tb",
+    "desc": "L1M2S2 去掉 ViT + τ+b"
+  }
+}

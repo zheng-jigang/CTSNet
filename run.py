@@ -205,7 +205,7 @@ def main():
     py, info = R.resolve_python(args.python)
     if py is None:
         raise SystemExit("找不到能 import torch 的 Python 解释器。\n"
-                         "  指定：python run.py --python D:\\PythonProject3\\.venv\\Scripts\\python.exe\n"
+                         "  指定：python run.py --python <venv-python>\n"
                          "  或设环境变量 CTSNET_PYTHON")
     print(f"[env] python {py}")
     print(f"[env] torch  {info}")

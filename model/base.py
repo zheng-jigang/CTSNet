@@ -1,22 +1,27 @@
 # -*- coding: utf-8 -*-
-"""
-模型基座：所有消融方案共用的部件。
+"""Shared building blocks used by every CTSNet ablation scheme.
 
-设计原则
---------
-1. 真身只有一份：GaborConv2d / CompetitiveBlock / ViT / ArcMarginProduct 全部
-   从 D:\\PythonProject3\\ctsnet.py 按文件路径加载，不复制实现、不改原文件。
-2. 只做参数化：分支的核尺寸（35/17/7）、Gabor 阶数（一阶/二阶）、融合方式可配。
-3. 维度靠真实张量探测，不写死；ViT 输入统一 7×7（原因见下）。
+Design rules
+------------
+1. One source of truth: ``GaborConv2d`` / ``CompetitiveBlock`` / ``ViT`` are
+   loaded from ``model/backbone.py`` (the original CTSNet file, vendored
+   unchanged). Point ``CTSNET_BACKBONE`` elsewhere if you keep your own copy.
+2. Configuration only: kernel size (35/17/7), Gabor order (first/second) and
+   the aggregation rule are parameters; nothing is hard-coded per scheme.
+3. Shapes are probed from real tensors instead of being written down, except
+   the ViT input, which is always resized to 7x7 (see below).
 
-为什么 ViT 输入统一到 7×7
---------------------------
-原生 CTSNet 的 fc1 = 7·7·512 → 1024。若让 M 支（17×17=289 token）直接进 ViT，
-fc1 会变成 289·512 → 1024，单这一层就多出 1.5 亿参数，
-"阶数分配"消融会被"fc 大小"污染。因此分支空间尺寸不是 7 时先做自适应平均池化。
+Why the ViT input is fixed at 7x7
+---------------------------------
+The original CTSNet has fc1 = 7*7*512 -> 1024. Feeding the 17x17 branch (289
+tokens) straight into the ViT would make that layer 289*512 -> 1024, adding
+~150M parameters and confounding the order-allocation ablation with the size
+of the classifier. Branches whose spatial size is not 7 are therefore
+adaptive-average-pooled first.
 """
 import importlib.util
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -24,11 +29,15 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-CTS_PATH = Path(r"D:\PythonProject3\ctsnet.py")
+# The competitive block and the Transformer encoder of the original CTSNet live
+# in ``model/backbone.py`` (vendored unchanged, only rearranged into this
+# package). Override the location with ``CTSNET_BACKBONE`` if you keep an
+# external copy.
+CTS_PATH = Path(os.environ.get("CTSNET_BACKBONE", Path(__file__).with_name("backbone.py")))
 
 
 def load_backbone_module():
-    """按文件路径加载主模型文件，注册成 'CTSNet'（原 train.py 用的就是这个名字）。"""
+    """Load the original backbone file and register it as ``CTSNet``."""
     if "CTSNet" in sys.modules:
         return sys.modules["CTSNet"]
     spec = importlib.util.spec_from_file_location("CTSNet", str(CTS_PATH))

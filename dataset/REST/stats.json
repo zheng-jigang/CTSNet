@@ -1,6 +1,6 @@
 {
   "dataset": "REST",
-  "root": "D:\\palmprintrecognition\\dataset\\REST_dataset_pklnet_extracted_roi",
+  "root": "<DATA_ROOT>/REST_dataset_pklnet_extracted_roi",
   "num_classes": 358,
   "num_images": {
     "train": 875,

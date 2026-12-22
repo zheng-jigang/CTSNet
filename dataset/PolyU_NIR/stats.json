@@ -1,6 +1,6 @@
 {
   "dataset": "PolyU_NIR",
-  "root": "D:\\palmprintrecognition\\dataset\\polyu_multi\\NIR",
+  "root": "<DATA_ROOT>/polyu_multi\\NIR",
   "num_classes": 500,
   "num_images": {
     "train": 4000,

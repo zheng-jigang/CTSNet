@@ -1,7 +1,8 @@
 # 多 seed 鲁棒性：seed 1,2 的 4 库 x 13 条件，结果分别落 tau_robust_s{1,2}.csv
 $ErrorActionPreference = "Continue"
 $ROOT = $PSScriptRoot
-$PY = "D:\PythonProject3\.venv\Scripts\python.exe"
+# Interpreter: set $env:CTSNET_PYTHON to use a specific venv; defaults to the active python.
+$PY = if ($env:CTSNET_PYTHON) { $env:CTSNET_PYTHON } else { "python" }
 Set-Location $ROOT
 $env:CTSNET_NUM_WORKERS = "0"
 

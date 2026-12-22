@@ -1,112 +1,117 @@
-import sys
-from pathlib import Path
+"""Training entry point shared by all models in this repository.
 
+CTSNet variants are resolved through the registry in ``model/__init__.py``;
+the re-implemented baselines are resolved through the same registry or, for
+the legacy modules, through the small factory at the bottom of this file.
+Optimiser, schedule, input pipeline, early-stopping rule and checkpoint
+layout are identical for every model.
 
-# train.py  = test_contrast
-BASE_DIR = Path(__file__).resolve().parent
-# model dir
-MODEL_DIR = BASE_DIR / "model"
-WORK=r"D:\PythonProject3\ctsnet\work"
-attention=r"D:\PythonProject3\External-Attention-pytorch"
-# 插入搜索路径
-sys.path.insert(0, str(BASE_DIR))
-sys.path.insert(0, str(MODEL_DIR))
-sys.path.insert(0, str(WORK))
-sys.path.insert(0, str(attention))
-import os
-import time
+Typical use::
+
+    python train.py --dataset Tongji_weights --model ctsnet_vit128_w2048_s0 \
+        --train-txt dataset/Tongji/train.txt --val-txt dataset/Tongji/val.txt \
+        --num-classes 600 --weight-root model/ablation/ctsnet_vit128_w2048/weights
+"""
 
 import argparse
-import matplotlib.pyplot as plt
-import torch
-import torch.nn as nn
-import torch.optim as optim
-from torch.utils.data import DataLoader
-from torchvision import transforms
-from tqdm import tqdm
-from CCNet import ccnet
-from sf2net import SF2Net
-from cnn import ResNet18,VGG16
-from CompNet import CompNet
-from CTSNet import CTSNet
-from compnew_convmix import compnew
+import os
+import sys
+import time
+from pathlib import Path
 
-from PalmprintDataset import PalmprintDataset
+import matplotlib
+
+matplotlib.use("Agg")  # headless-safe: curves are written to disk, never shown
+import matplotlib.pyplot as plt  # noqa: E402
+import torch  # noqa: E402
+import torch.nn as nn  # noqa: E402
+import torch.optim as optim  # noqa: E402
+from torch.utils.data import DataLoader  # noqa: E402
+from tqdm import tqdm  # noqa: E402
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+import model as model_registry  # noqa: E402
+from PalmprintDataset import PalmprintDataset  # noqa: E402
+from augment import AUG_CHOICES, AUG_PAPER, build_eval_transform, build_train_transform  # noqa: E402
+
+plt.rcParams["font.sans-serif"] = ["DejaVu Sans"]
+plt.rcParams["axes.unicode_minus"] = False
 
 
-# Set plot font to avoid Chinese rendering warnings
-plt.rcParams['font.sans-serif'] = ['DejaVu Sans']
-plt.rcParams['axes.unicode_minus'] = False
-
-
-def get_args():
+# --------------------------------------------------------------------- CLI
+def get_args(argv=None):
     """Parse command line arguments."""
-    parser = argparse.ArgumentParser("Palmprint Recognition Training Script")
-    parser.add_argument("--dataset", type=str, required=True, help="dataset folder name under weights")
-    parser.add_argument("--model", type=str, required=True,)
-    parser.add_argument("--train-txt", type=str, required=True, help="path to train.txt")
-    parser.add_argument("--val-txt", type=str, required=True, help="path to val.txt")
+    parser = argparse.ArgumentParser("Palmprint recognition training")
+    parser.add_argument("--dataset", type=str, required=True,
+                        help="dataset folder name under the weight root")
+    parser.add_argument("--model", type=str, required=True,
+                        help="run name; also the checkpoint directory name")
+    parser.add_argument("--train-txt", type=str, required=True)
+    parser.add_argument("--val-txt", type=str, required=True)
     parser.add_argument("--num-classes", type=int, default=600)
-    parser.add_argument("--weight-root", type=str, default="./weights", help="root directory to save weights and logs")
+    parser.add_argument("--weight-root", type=str, default="./weights")
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--epochs", type=int, default=80)   # 最大轮数固定80
+    parser.add_argument("--epochs", type=int, default=80)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--weight-decay", type=float, default=1e-5)
     parser.add_argument("--img-size", type=int, nargs=2, default=[128, 128])
-    parser.add_argument("--resume", type=str, default=None, help="checkpoint path for resume")
+    parser.add_argument("--resume", type=str, default=None,
+                        help="checkpoint to resume from")
     parser.add_argument("--device", type=str, default="cuda")
-    parser.add_argument("--patience", type=int, default=10, help="早停 patience")
-    return parser.parse_args()
+    parser.add_argument("--patience", type=int, default=10,
+                        help="early-stopping patience on validation accuracy")
+    parser.add_argument("--aug", type=str, default=AUG_PAPER, choices=AUG_CHOICES,
+                        help="training-time augmentation recipe")
+    return parser.parse_args(argv)
 
 
+# ------------------------------------------------------------------ model
 def build_model(name, num_classes):
-    if name == "ccnet":
-        return ccnet(num_classes)
-    elif name == "compnet":
-        return CompNet(num_classes)
-    elif name == "sf2net":
-        return SF2Net(num_classes)
-    elif name == "ctsnet":
-        return CTSNet(num_classes)
-    elif name == "resnet18":
-        return ResNet18(num_classes=num_classes)
-    elif name == "vgg16":
-        return VGG16(num_classes=num_classes)
-    elif name =="compnew":
-        return compnew(num_classes=num_classes)
-    elif name == "co3net":
-        # CO3Net（CompNet, T-IFS 2021）官方实现，走 model/co3net 适配层。
-        # 与 CompNet/CCNet/SF2Net 平级；这里优先走注册表，失败再按文件路径兜底。
-        try:
-            from model import get_model as _gm
-            _net = _gm("co3net", num_classes)
-            if _net is not None:
-                return _net
-        except Exception:
-            pass
-        import importlib.util as _ilu
-        import os as _os
-        if "co3net_adapter" in sys.modules:
-            return sys.modules["co3net_adapter"].build(num_classes)
-        _p = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)),
-                           "model", "co3net", "model.py")
-        _spec = _ilu.spec_from_file_location("co3net_adapter", _p)
-        _m = _ilu.module_from_spec(_spec)
-        sys.modules["co3net_adapter"] = _m
-        _spec.loader.exec_module(_m)
-        return _m.build(num_classes)
-    else:
-        raise NotImplementedError(f"model {name} not supported")
+    """Build a model by scheme name.
 
+    The registry covers CTSNet variants and the baselines that were ported into
+    ``model/``; anything else raises, so a typo never trains the wrong network.
+    """
+    net = model_registry.get_model(name, num_classes)
+    if net is not None:
+        return net
+
+    # Legacy baseline modules that are not registered by name.
+    key = name.split("_s")[0]
+    if key == "ccnet":
+        from model.CCNet import ccnet
+        return ccnet(num_classes)
+    if key == "compnet":
+        from model.CompNet import CompNet
+        return CompNet(num_classes)
+    if key == "sf2net":
+        from model.sf2net import SF2Net
+        return SF2Net(num_classes)
+    if key == "resnet18":
+        from model.cnn import ResNet18
+        return ResNet18(num_classes=num_classes)
+    if key == "vgg16":
+        from model.cnn import VGG16
+        return VGG16(num_classes=num_classes)
+    if key == "co3net":
+        from model.co3net.model import build as build_co3net
+        return build_co3net(num_classes)
+    raise NotImplementedError(f"model {name} not supported")
+
+
+# ------------------------------------------------------------------- utils
 def write_log(log_path, text):
-    """Append text to log file and print to console."""
+    """Append a line to the run log and echo it to stdout."""
     with open(log_path, "a", encoding="utf-8") as f:
         f.write(text + "\n")
-    print(text)
+    print(text, flush=True)
 
 
 def plot_curves(epochs_list, train_loss_list, val_loss_list, val_acc_list, lr_list, save_dir):
-    """Plot training curves: loss, validation accuracy and learning rate."""
+    """Write loss / accuracy / learning-rate curves next to the checkpoints."""
     fig, axes = plt.subplots(2, 1, figsize=(12, 10))
     ax1, ax2 = axes
 
@@ -130,8 +135,7 @@ def plot_curves(epochs_list, train_loss_list, val_loss_list, val_acc_list, lr_li
     ax2.grid(True, alpha=0.3)
 
     plt.tight_layout()
-    out_path = os.path.join(save_dir, "training_curves.png")
-    plt.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.savefig(os.path.join(save_dir, "training_curves.png"), dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -139,17 +143,18 @@ _EPOCH_STATE = {"ep": 0, "total": 0}
 
 
 def _ep_tag(desc):
-    """进度条前缀：训练主循环里会写入 ep/total，单独调用时为空。"""
+    """Prefix a progress bar with the current epoch."""
     if _EPOCH_STATE["ep"]:
         return f"ep {_EPOCH_STATE['ep']:>3}/{_EPOCH_STATE['total']} {desc.lower()}"
     return desc
 
 
 class _LogPbar:
-    """非 TTY（stdout 被重定向到日志文件）时的行式进度条。
+    """Line-based progress bar for non-TTY output (training logs).
 
-    tqdm 在非 TTY 下用 \\r 覆盖同一行，日志里只剩最后那条 100% 行，
-    看不到中间进度。这里改成每 1/10 打一行，Get-Content -Wait 可实时跟踪。
+    tqdm rewrites one line with ``\\r``, which leaves only the final 100 % line
+    in a redirected log. This variant prints one line per 10 % instead, so the
+    log can be followed with ``Get-Content -Wait`` / ``tail -f``.
     """
 
     def __init__(self, loader, desc, total, every=None):
@@ -196,14 +201,14 @@ class _LogPbar:
 
 
 def _make_pbar(loader, desc):
-    """TTY 下用原生 tqdm 动态条，重定向到日志时用行式进度条。"""
+    """Use native tqdm on a TTY, the line-based bar when logging to a file."""
     if sys.stdout.isatty() and sys.stderr.isatty():
         return tqdm(loader, desc=_ep_tag(desc), leave=True, dynamic_ncols=True)
     return _LogPbar(loader, desc, len(loader))
 
 
 def train_one_epoch(model, loader, criterion, optimizer, device):
-    """Train model for one epoch, return average training loss."""
+    """Run one training epoch and return the mean loss."""
     model.train()
     total_loss = 0.0
     pbar = _make_pbar(loader, "Train")
@@ -211,8 +216,7 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
         imgs = imgs.to(device)
         labels = labels.to(device)
         optimizer.zero_grad()
-        # 修复：只接收两个返回值
-        logits, feat = model(imgs, labels)
+        logits, _feat = model(imgs, labels)
         loss = criterion(logits, labels)
         loss.backward()
         optimizer.step()
@@ -222,7 +226,7 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
 
 
 def val_one_epoch(model, loader, criterion, device):
-    """Evaluate model on validation set, return average loss and top-1 accuracy."""
+    """Evaluate on the validation split and return (mean loss, top-1 accuracy)."""
     model.eval()
     total_loss = 0.0
     correct = 0
@@ -232,26 +236,20 @@ def val_one_epoch(model, loader, criterion, device):
         for imgs, labels in pbar:
             imgs = imgs.to(device)
             labels = labels.to(device)
-            logits, feat = model(imgs)
+            logits, _feat = model(imgs)
             loss = criterion(logits, labels)
             total_loss += loss.item()
-            pred = torch.argmax(logits, dim=1)
-            correct += torch.sum(pred == labels).item()
+            correct += torch.sum(torch.argmax(logits, dim=1) == labels).item()
             total += labels.size(0)
-    avg_loss = total_loss / len(loader)
-    acc = correct / total
-    return avg_loss, acc
+    return total_loss / len(loader), correct / total
 
 
-if __name__ == "__main__":
-    args = get_args()
-    # Override device if cuda is unavailable
-    DEVICE = args.device if torch.cuda.is_available() else "cpu"
+# -------------------------------------------------------------------- main
+def main(argv=None):
+    args = get_args(argv)
+    device = args.device if torch.cuda.is_available() else "cpu"
 
-
-    # Build experiment directory: ./weights/DatasetName/model
-    train_txt_basename = os.path.splitext(os.path.basename(args.train_txt))[0]
-    exp_root = os.path.join(args.weight_root, args.dataset, f"{args.model}")
+    exp_root = os.path.join(args.weight_root, args.dataset, args.model)
     ckpt_dir = os.path.join(exp_root, "ckpts")
     vis_dir = os.path.join(exp_root, "visual")
     os.makedirs(ckpt_dir, exist_ok=True)
@@ -260,87 +258,62 @@ if __name__ == "__main__":
 
     write_log(log_path, f"Experiment dir: {exp_root}")
     write_log(log_path, f"Model: {args.model}, Train txt: {args.train_txt}, Val txt: {args.val_txt}")
+    write_log(log_path, f"Augmentation: {args.aug}")
 
-    # Training augmentation pipeline
-    # CTSNET_AUG 控制是否加强增强（默认关闭，保持与既有实验完全一致）：
-    #   ""            原流程
-    #   "affine"      追加小角度仿射
-    #   "affine+erase" 仿射 + 随机擦除
-    _aug = os.environ.get("CTSNET_AUG", "").strip().lower()
-    _pre, _post = [], []
-    if "affine" in _aug:
-        _pre.append(transforms.RandomAffine(
-            degrees=7, translate=(0.03, 0.03), scale=(0.95, 1.05), shear=0, fill=0))
-    if "erase" in _aug:
-        _post.append(transforms.RandomErasing(p=0.25, scale=(0.02, 0.08), ratio=(0.3, 3.3), value=0))
-    train_transform = transforms.Compose([
-        transforms.Resize(args.img_size),
-        transforms.RandomHorizontalFlip(p=0.5),
-        transforms.ColorJitter(brightness=0.2, contrast=0.2),
-    ] + _pre + [
-        transforms.ToTensor(),
-        transforms.Normalize([0.5], [0.5])
-    ] + _post)
-    # Validation pipeline without random augmentation
-    val_transform = transforms.Compose([
-        transforms.Resize(args.img_size),
-        transforms.ToTensor(),
-        transforms.Normalize([0.5], [0.5])
-    ])
+    train_transform = build_train_transform(args.img_size, args.aug)
+    val_transform = build_eval_transform(args.img_size)
 
-    train_dataset = PalmprintDataset(txt=args.train_txt, transform=train_transform, target_size=tuple(args.img_size))
-    val_dataset = PalmprintDataset(txt=args.val_txt, transform=val_transform, target_size=tuple(args.img_size))
+    train_dataset = PalmprintDataset(txt=args.train_txt, transform=train_transform,
+                                     target_size=tuple(args.img_size))
+    val_dataset = PalmprintDataset(txt=args.val_txt, transform=val_transform,
+                                   target_size=tuple(args.img_size))
 
-    # Windows 上多进程 DataLoader 偶发首轮死锁（训练卡在 Train: 0% 不动），
-    # 用 CTSNET_NUM_WORKERS 环境变量可降到 0 走单进程，默认仍是 4。
-    _nw = int(os.environ.get("CTSNET_NUM_WORKERS", 4))
-    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True, num_workers=_nw, pin_memory=True)
-    val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False, num_workers=_nw, pin_memory=True)
+    # Multi-process loading can dead-lock on the first batch on Windows; lower
+    # the worker count with CTSNET_NUM_WORKERS=0 when that happens.
+    num_workers = int(os.environ.get("CTSNET_NUM_WORKERS", 4))
+    train_loader = DataLoader(train_dataset, batch_size=args.batch_size, shuffle=True,
+                              num_workers=num_workers, pin_memory=True)
+    val_loader = DataLoader(val_dataset, batch_size=args.batch_size, shuffle=False,
+                            num_workers=num_workers, pin_memory=True)
 
-    model = build_model(args.model, args.num_classes).to(DEVICE)
+    model = build_model(args.model, args.num_classes).to(device)
     criterion = nn.CrossEntropyLoss()
-    # 温度 τ（ctsnet_temper 的 fusion.log_tau）不施加 weight decay，
-    # 否则衰减会把 τ 一路拉回 1，"可学习温度"就退化成原 ACA。
-    # 对其它模型没有 log_tau 这个参数，行为与原来完全一致。
-    _decay, _no_decay = [], []
-    for _n, _p in model.named_parameters():
-        (_no_decay if "log_tau" in _n else _decay).append(_p)
+
+    # The learnable temperature of the tempered fusion (``log_tau``) must not be
+    # decayed, otherwise weight decay pulls it back to 1 and the learned
+    # temperature degenerates into the plain competitive aggregate. Models
+    # without that parameter are unaffected.
+    decay, no_decay = [], []
+    for pname, pval in model.named_parameters():
+        (no_decay if "log_tau" in pname else decay).append(pval)
     optimizer = optim.AdamW(
-        [{"params": _decay, "weight_decay": args.weight_decay},
-         {"params": _no_decay, "weight_decay": 0.0}],
+        [{"params": decay, "weight_decay": args.weight_decay},
+         {"params": no_decay, "weight_decay": 0.0}],
         lr=args.lr)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
 
     start_epoch = 1
     best_val_acc = -1.0
-    patience = int(getattr(args, "patience", None) or 10)   # 早停阈值（可由 --patience 覆盖）
-    patience_counter = 0 # 连续不提升计数器
+    patience = int(args.patience)
+    patience_counter = 0
 
-    # Resume from checkpoint if path is provided and exists
     if args.resume is not None and os.path.exists(args.resume):
         write_log(log_path, f"Resume from {args.resume}")
-        ckpt = torch.load(args.resume, map_location=DEVICE)
+        ckpt = torch.load(args.resume, map_location=device)
         model.load_state_dict(ckpt["model"])
-        if "epoch" in ckpt:
-            start_epoch = ckpt["epoch"] + 1
-        if "best_val_acc" in ckpt:
-            best_val_acc = ckpt["best_val_acc"]
+        start_epoch = ckpt.get("epoch", 0) + 1
+        best_val_acc = ckpt.get("best_val_acc", best_val_acc)
         write_log(log_path, "Checkpoint loaded")
 
-    # Lists for curve plotting
-    ep_list = []
-    tr_loss_list = []
-    va_loss_list = []
-    va_acc_list = []
-    lr_list = []
-
+    ep_list, tr_loss_list, va_loss_list, va_acc_list, lr_list = [], [], [], [], []
     write_log(log_path, "epoch,train_loss,val_loss,val_acc,lr")
 
+    save_dict = None
     for epoch in range(start_epoch, args.epochs + 1):
         _EPOCH_STATE["ep"] = epoch
         _EPOCH_STATE["total"] = args.epochs
-        tr_loss = train_one_epoch(model, train_loader, criterion, optimizer, DEVICE)
-        va_loss, va_acc = val_one_epoch(model, val_loader, criterion, DEVICE)
+        tr_loss = train_one_epoch(model, train_loader, criterion, optimizer, device)
+        va_loss, va_acc = val_one_epoch(model, val_loader, criterion, device)
         current_lr = optimizer.param_groups[0]["lr"]
         scheduler.step()
 
@@ -350,33 +323,26 @@ if __name__ == "__main__":
         va_acc_list.append(va_acc)
         lr_list.append(current_lr)
 
-        log_str = f"{epoch},{tr_loss:.6f},{va_loss:.6f},{va_acc:.6f},{current_lr:.6f}"
-        write_log(log_path, log_str)
-        write_log(log_path, f"Epoch {epoch} | TrainLoss:{tr_loss:.4f} | ValLoss:{va_loss:.4f} | ValAcc:{va_acc:.4f}")
+        write_log(log_path, f"{epoch},{tr_loss:.6f},{va_loss:.6f},{va_acc:.6f},{current_lr:.6f}")
+        write_log(log_path, f"Epoch {epoch} | TrainLoss:{tr_loss:.4f} | "
+                            f"ValLoss:{va_loss:.4f} | ValAcc:{va_acc:.4f}")
 
-        save_dict = {
-            "model": model.state_dict(),
-            "epoch": epoch,
-            "best_val_acc": best_val_acc
-        }
+        save_dict = {"model": model.state_dict(), "epoch": epoch,
+                     "best_val_acc": best_val_acc}
 
-        # ====== 移除：每轮保存 epoch_{epoch}.pth ======
-        # epoch_ckpt_path = os.path.join(ckpt_dir, f"epoch_{epoch}.pth")
-        # torch.save(save_dict, epoch_ckpt_path)
-
-        # Update best checkpoint
         if va_acc > best_val_acc:
             best_val_acc = va_acc
             patience_counter = 0
             best_path = os.path.join(ckpt_dir, "best.pth")
-            # atomic save to avoid stream error
             tmp_best = best_path + ".tmp"
             try:
+                # Write to a temporary file first: a crash mid-write must not
+                # truncate an existing best.pth.
                 torch.save(save_dict, tmp_best)
                 os.replace(tmp_best, best_path)
                 write_log(log_path, f"New best val acc {best_val_acc:.4f}, save best.pth")
-            except Exception as e:
-                write_log(log_path, f"WARNING: failed to save best.pth, error: {str(e)}")
+            except Exception as exc:  # noqa: BLE001
+                write_log(log_path, f"WARNING: failed to save best.pth: {exc}")
                 if os.path.exists(tmp_best):
                     os.remove(tmp_best)
         else:
@@ -386,17 +352,20 @@ if __name__ == "__main__":
                 write_log(log_path, f"Early stop triggered after {patience} epochs without improvement.")
                 break
 
-    # ====== 训练结束后，保存最后一轮权重 last.pth ======
     last_path = os.path.join(ckpt_dir, "last.pth")
     tmp_last = last_path + ".tmp"
     try:
         torch.save(save_dict, tmp_last)
         os.replace(tmp_last, last_path)
-        write_log(log_path, f"Saved last epoch checkpoint to last.pth (epoch {epoch})")
-    except Exception as e:
-        write_log(log_path, f"WARNING: failed to save last.pth, error: {str(e)}")
+        write_log(log_path, f"Saved last epoch checkpoint to last.pth (epoch {save_dict['epoch']})")
+    except Exception as exc:  # noqa: BLE001
+        write_log(log_path, f"WARNING: failed to save last.pth: {exc}")
         if os.path.exists(tmp_last):
             os.remove(tmp_last)
-    # Generate curve figure after training completes
+
     plot_curves(ep_list, tr_loss_list, va_loss_list, va_acc_list, lr_list, vis_dir)
     write_log(log_path, f"Training finished. Curves saved to {vis_dir}")
+
+
+if __name__ == "__main__":
+    main()

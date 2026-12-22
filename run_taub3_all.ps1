@@ -2,7 +2,8 @@
 # Same recipe as run_tau_4ds.ps1: affine+erase, 100 ep, patience 15, seed 0.
 $ErrorActionPreference = "Continue"
 $ROOT = $PSScriptRoot
-$PY = "D:\PythonProject3\.venv\Scripts\python.exe"
+# Interpreter: set $env:CTSNET_PYTHON to use a specific venv; defaults to the active python.
+$PY = if ($env:CTSNET_PYTHON) { $env:CTSNET_PYTHON } else { "python" }
 Set-Location $ROOT
 
 $SCHEME = "ctsnet_vit128_w2048_taub3"
@@ -12,8 +13,6 @@ function Note($t) { "$(Get-Date -Format 'MM-dd HH:mm:ss') $t" | Tee-Object -File
 function Ckpt($ds) {
     Join-Path $ROOT "model\ablation\$SCHEME\weights\${ds}_weights\${SCHEME}_${TAG}_s0\ckpts\best.pth"
 }
-
-$env:CTSNET_AUG = "affine+erase"
 $env:CTSNET_NUM_WORKERS = "0"
 
 $SOURCES = @("Tongji", "CASIA", "IITD", "PolyU", "REST", "COEP")

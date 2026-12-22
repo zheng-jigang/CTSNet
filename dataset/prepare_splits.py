@@ -1,21 +1,24 @@
 # -*- coding: utf-8 -*-
-"""
-三段划分：train / val / test
+"""Build the identity-disjoint train / val / test splits that ship in this
+directory.
 
-为什么重做：旧目录 D:\\PythonProject3\\ctsnet\\dataset\\data_x_1_! 下 val.txt 与 test.txt
-字节数完全相同，等于拿测试集当选模型集，审稿意见里的"验证集污染"就出在这。
+Why the splits were rebuilt: in the earlier working directory the ``val.txt``
+and ``test.txt`` files were byte-identical, i.e. model selection was done on
+the test set. Every split here is generated per identity, so no palm appears in
+two splits.
 
-策略（按类分层，类内随机打乱后切片，标签重新映射为 0..C-1）：
-    n >= 10      val = max(2, round(0.10n))，test = max(2, round(0.10n))，其余 train
-    5 <= n < 10  val = 1，test = 1
+Policy (stratified by class, shuffled inside a class, labels remapped to
+0..C-1):
+    n >= 10      val = max(2, round(0.10n)), test = max(2, round(0.10n)), rest train
+    5 <= n < 10  val = 1, test = 1
     n == 4       2 / 1 / 1
     n == 3       1 / 1 / 1
-    n < 3        丢弃（样本太少，无法同时支撑训练与评测）
+    n < 3        dropped (too few images to train and evaluate on)
 
-用法：
-    python prepare_splits.py                    # 全部数据集
+Usage:
+    python prepare_splits.py                    # all datasets
     python prepare_splits.py --datasets Tongji PolyU
-    python prepare_splits.py --force            # 覆盖已有划分
+    python prepare_splits.py --force            # overwrite existing splits
 """
 import argparse
 import csv
@@ -24,7 +27,7 @@ import random
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # 01_code 根目录
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # repository root
 
 import config as C
 

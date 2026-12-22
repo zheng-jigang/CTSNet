@@ -24,7 +24,7 @@ rcParams.update({
     "savefig.dpi": 400,
 })
 
-OUT = os.path.join(r"C:\Users\LENOVO\Desktop\02_研究项目\ctsnet\02_paper\visualcomputer_r2\figures")
+OUT = os.environ.get("CTSNET_FIGURES", os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures"))
 os.makedirs(OUT, exist_ok=True)
 
 

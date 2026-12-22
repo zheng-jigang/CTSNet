@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """从 paper.docx 取回表 4 的基线值（含对角线），与 taub3 的 ours 列合并后重建 tab_matrix.tex。"""
 import json
+import os
 import re
 from pathlib import Path
 
 from docx import Document
 
-PAP = Path(r"C:\Users\LENOVO\Desktop\02_研究项目\ctsnet\02_paper\visualcomputer_r2")
+ROOT = Path(__file__).resolve().parent
+PAP = Path(os.environ.get("CTSNET_PAPER_DIR", ROOT / "paper"))
 TB = PAP / "tables"
 
 OURS = {
